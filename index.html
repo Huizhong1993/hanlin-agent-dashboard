@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>翰林院 - Agent 协作指挥中心</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        /* 背景动画粒子 */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            animation: float 15s infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+        }
+        
+        /* 主容器 */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* 标题区域 */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 900;
+            background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradient 5s ease infinite;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+            letter-spacing: 8px;
+        }
+        
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .header .subtitle {
+            color: #a0a0a0;
+            font-size: 1.1rem;
+            margin-top: 10px;
+            letter-spacing: 4px;
+        }
+        
+        /* 状态总览 */
+        .status-bar {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.active { background: #00d9ff; box-shadow: 0 0 20px #00d9ff; }
+        .status-indicator.busy { background: #ffd93d; box-shadow: 0 0 20px #ffd93d; }
+        .status-indicator.idle { background: #6bcf7f; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* Agent 网格 */
+        .agents-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        /* Agent 卡片 */
+        .agent-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .agent-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .agent-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--agent-color), transparent);
+        }
+        
+        /* Agent 头部 */
+        .agent-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .agent-avatar {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--agent-color), var(--agent-color-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            position: relative;
+            box-shadow: 0 0 30px var(--agent-color-glow);
+        }
+        
+        .agent-avatar::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            border: 2px solid var(--agent-color);
+            animation: rotate 3s linear infinite;
+        }
+        
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .agent-info h3 {
+            font-size: 1.3rem;
+            margin-bottom: 5px;
+            color: var(--agent-color);
+        }
+        
+        .agent-role {
+            font-size: 0.85rem;
+            color: #888;
+        }
+        
+        .agent-status {
+            margin-left: auto;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .agent-status.working {
+            background: rgba(255, 217, 61, 0.2);
+            color: #ffd93d;
+            animation: blink 1s infinite;
+        }
+        
+        .agent-status.ready {
+            background: rgba(0, 217, 255, 0.2);
+            color: #00d9ff;
+        }
+        
+        .agent-status.complete {
+            background: rgba(107, 207, 127, 0.2);
+            color: #6bcf7f;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        /* 任务进度 */
+        .task-section {
+            margin-bottom: 15px;
+        }
+        
+        .task-label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--agent-color), var(--agent-color-light));
+            border-radius: 4px;
+            transition: width 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        /* 活动日志 */
+        .activity-log {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 12px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        
+        .activity-log::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .activity-log::-webkit-scrollbar-thumb {
+            background: var(--agent-color);
+            border-radius: 2px;
+        }
+        
+        .log-entry {
+            font-size: 0.8rem;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 8px;
+        }
+        
+        .log-time {
+            color: #666;
+            font-family: monospace;
+        }
+        
+        .log-text {
+            color: #ccc;
+        }
+        
+        /* 连接动画 */
+        .connection-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        /* 底部控制台 */
+        .console {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .console-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .console-title {
+            font-size: 1rem;
+            color: #888;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .console-content {
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #00ff88;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        
+        .console-line {
+            padding: 2px 0;
+        }
+        
+        .console-line.system { color: #888; }
+        .console-line.success { color: #00ff88; }
+        .console-line.warning { color: #ffd93d; }
+        .console-line.error { color: #ff6b6b; }
+        
+        /* Agent 配色方案 */
+        .agent-taizi { --agent-color: #ff6b6b; --agent-color-dark: #ee5a5a; --agent-color-light: #ff8585; --agent-color-glow: rgba(255, 107, 107, 0.4); }
+        .agent-zhongshu { --agent-color: #4ecdc4; --agent-color-dark: #3dbbb3; --agent-color-light: #6eddd6; --agent-color-glow: rgba(78, 205, 196, 0.4); }
+        .agent-menxia { --agent-color: #feca57; --agent-color-dark: #e5b548; --agent-color-light: #ffd76e; --agent-color-glow: rgba(254, 202, 87, 0.4); }
+        .agent-shangshu { --agent-color: #5f27cd; --agent-color-dark: #4a1fa8; --agent-color-light: #7c4dff; --agent-color-glow: rgba(95, 39, 205, 0.4); }
+        .agent-hubu { --agent-color: #00d2d3; --agent-color-dark: #00b8b9; --agent-color-light: #00e6e7; --agent-color-glow: rgba(0, 210, 211, 0.4); }
+        .agent-libu { --agent-color: #ff9ff3; --agent-color-dark: #e88ad9; --agent-color-light: #ffb8f5; --agent-color-glow: rgba(255, 159, 243, 0.4); }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2rem; }
+            .agents-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 背景粒子 -->
+    <div class="particles" id="particles"></div>
+    
+    <div class="container">
+        <!-- 标题 -->
+        <div class="header">
+            <h1>🏛️ 翰林院</h1>
+            <div class="subtitle">AI 文献处理指挥中心 | 三省六部架构</div>
+        </div>
+        
+        <!-- 状态总览 -->
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-indicator active"></div>
+                <span>6 个 Agent 运行中</span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator busy"></div>
+                <span>3 个任务处理中</span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator idle"></div>
+                <span>系统正常</span>
+            </div>
+        </div>
+        
+        <!-- Agent 网格 -->
+        <div class="agents-grid">
+            <!-- 太子 -->
+            <div class="agent-card agent-taizi">
+                <div class="agent-header">
+                    <div class="agent-avatar">👑</div>
+                    <div class="agent-info">
+                        <h3>太子</h3>
+                        <div class="agent-role">消息分拣 · 需求整理</div>
+                    </div>
+                    <div class="agent-status ready">就绪</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>任务队列</span>
+                        <span id="taizi-progress">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="taizi-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="taizi-logs">
+                    <div class="log-entry"><span class="log-time">09:15</span><span class="log-text">等待新任务...</span></div>
+                </div>
+            </div>
+            
+            <!-- 中书省 -->
+            <div class="agent-card agent-zhongshu">
+                <div class="agent-header">
+                    <div class="agent-avatar">📜</div>
+                    <div class="agent-info">
+                        <h3>中书省</h3>
+                        <div class="agent-role">接旨 · 规划 · 拆解</div>
+                    </div>
+                    <div class="agent-status working">工作中</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>文献检索规划</span>
+                        <span id="zhongshu-progress">45%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="zhongshu-bar" style="width: 45%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="zhongshu-logs">
+                    <div class="log-entry"><span class="log-time">09:28</span><span class="log-text">分析检索策略...</span></div>
+                    <div class="log-entry"><span class="log-time">09:29</span><span class="log-text">检索 PubMed 消化道论文</span></div>
+                    <div class="log-entry"><span class="log-time">09:30</span><span class="log-text">检索 PubMed 心脑血管论文</span></div>
+                </div>
+            </div>
+            
+            <!-- 门下省 -->
+            <div class="agent-card agent-menxia">
+                <div class="agent-header">
+                    <div class="agent-avatar">⚖️</div>
+                    <div class="agent-info">
+                        <h3>门下省</h3>
+                        <div class="agent-role">审议 · 把关 · 封驳</div>
+                    </div>
+                    <div class="agent-status ready">就绪</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>质量审核</span>
+                        <span id="menxia-progress">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="menxia-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="menxia-logs">
+                    <div class="log-entry"><span class="log-time">09:15</span><span class="log-text">等待审核任务...</span></div>
+                </div>
+            </div>
+            
+            <!-- 尚书省 -->
+            <div class="agent-card agent-shangshu">
+                <div class="agent-header">
+                    <div class="agent-avatar">⚡</div>
+                    <div class="agent-info">
+                        <h3>尚书省</h3>
+                        <div class="agent-role">派发 · 协调 · 汇总</div>
+                    </div>
+                    <div class="agent-status working">协调中</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>任务调度</span>
+                        <span id="shangshu-progress">30%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="shangshu-bar" style="width: 30%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="shangshu-logs">
+                    <div class="log-entry"><span class="log-time">09:28</span><span class="log-text">启动文献综述工作流</span></div>
+                    <div class="log-entry"><span class="log-time">09:29</span><span class="log-text">协调中书省检索</span></div>
+                    <div class="log-entry"><span class="log-time">09:30</span><span class="log-text">等待检索结果...</span></div>
+                </div>
+            </div>
+            
+            <!-- 户部 -->
+            <div class="agent-card agent-hubu">
+                <div class="agent-header">
+                    <div class="agent-avatar">📊</div>
+                    <div class="agent-info">
+                        <h3>户部</h3>
+                        <div class="agent-role">数据 · 资源 · 核算</div>
+                    </div>
+                    <div class="agent-status working">处理中</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>数据分析</span>
+                        <span id="hubu-progress">25%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="hubu-bar" style="width: 25%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="hubu-logs">
+                    <div class="log-entry"><span class="log-time">09:29</span><span class="log-text">整理检索结果...</span></div>
+                    <div class="log-entry"><span class="log-time">09:30</span><span class="log-text">提取论文元数据</span></div>
+                </div>
+            </div>
+            
+            <!-- 礼部 -->
+            <div class="agent-card agent-libu">
+                <div class="agent-header">
+                    <div class="agent-avatar">📝</div>
+                    <div class="agent-info">
+                        <h3>礼部</h3>
+                        <div class="agent-role">文档 · 规范 · 报告</div>
+                    </div>
+                    <div class="agent-status ready">就绪</div>
+                </div>
+                <div class="task-section">
+                    <div class="task-label">
+                        <span>综述撰写</span>
+                        <span id="libu-progress">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="libu-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="activity-log" id="libu-logs">
+                    <div class="log-entry"><span class="log-time">09:15</span><span class="log-text">等待撰写指令...</span></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 系统控制台 -->
+        <div class="console">
+            <div class="console-header">
+                <div class="console-title">
+                    <span>▶</span>
+                    <span>系统控制台</span>
+                </div>
+                <span style="color: #666; font-size: 0.8rem;">实时日志</span>
+            </div>
+            <div class="console-content" id="console">
+                <div class="console-line system">[09:28:00] 系统初始化完成</div>
+                <div class="console-line system">[09:28:05] 翰林院工作流启动</div>
+                <div class="console-line success">[09:28:10] 太子 Agent 就绪</div>
+                <div class="console-line success">[09:28:12] 中书省 Agent 就绪</div>
+                <div class="console-line success">[09:28:15] 门下省 Agent 就绪</div>
+                <div class="console-line success">[09:28:18] 尚书省 Agent 就绪</div>
+                <div class="console-line success">[09:28:20] 户部 Agent 就绪</div>
+                <div class="console-line success">[09:28:22] 礼部 Agent 就绪</div>
+                <div class="console-line warning">[09:28:25] 接收任务: 每周文献综述生成</div>
+                <div class="console-line">[09:28:30] 中书省 > 正在分析检索策略...</div>
+                <div class="console-line">[09:29:00] 中书省 > 检索 PubMed 数据库</div>
+                <div class="console-line">[09:29:30] 户部 > 整理检索结果 (15 篇论文)</div>
+                <div class="console-line">[09:30:00] 尚书省 > 协调各 Agent 工作进度</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 生成背景粒子
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 15 + 's';
+                particle.style.animationDuration = (10 + Math.random() * 10) + 's';
+                container.appendChild(particle);
+            }
+        }
+        createParticles();
+        
+        // 模拟 Agent 工作进度
+        const agents = ['zhongshu', 'shangshu', 'hubu'];
+        let progress = { zhongshu: 45, shangshu: 30, hubu: 25 };
+        
+        function updateProgress() {
+            agents.forEach(agent => {
+                if (progress[agent] < 100) {
+                    progress[agent] += Math.random() * 3;
+                    if (progress[agent] > 100) progress[agent] = 100;
+                    
+                    document.getElementById(`${agent}-bar`).style.width = progress[agent] + '%';
+                    document.getElementById(`${agent}-progress`).textContent = Math.floor(progress[agent]) + '%';
+                }
+            });
+        }
+        
+        // 添加日志
+        function addLog(agent, message) {
+            const logsContainer = document.getElementById(`${agent}-logs`);
+            const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">${time}</span><span class="log-text">${message}</span>`;
+            logsContainer.insertBefore(entry, logsContainer.firstChild);
+            
+            // 保持最多5条日志
+            while (logsContainer.children.length > 5) {
+                logsContainer.removeChild(logsContainer.lastChild);
+            }
+        }
+        
+        // 添加控制台日志
+        function addConsole(message, type = '') {
+            const consoleEl = document.getElementById('console');
+            const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const line = document.createElement('div');
+            line.className = 'console-line ' + type;
+            line.textContent = `[${time}] ${message}`;
+            consoleEl.appendChild(line);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+        
+        // 模拟工作流程
+        const workflow = [
+            { delay: 5000, agent: 'zhongshu', log: '发现 Nature Medicine 论文: TIL 免疫疗法', console: '中书省 > 发现突破性研究论文', type: 'success' },
+            { delay: 8000, agent: 'hubu', log: '提取论文创新点: 24% 肿瘤缩小率', console: '户部 > 分析论文数据', type: '' },
+            { delay: 12000, agent: 'zhongshu', log: '检索 MDPI 肠道微生物研究', console: '中书省 > 检索微生物-脑轴论文', type: '' },
+            { delay: 15000, agent: 'shangshu', log: '分配论文至门下省审核', console: '尚书省 > 派发审核任务', type: 'warning' },
+            { delay: 18000, agent: 'menxia', log: '审核通过: 创新性高', console: '门下省 > 质量审核完成', type: 'success' },
+            { delay: 22000, agent: 'libu', log: '开始撰写综述第一篇', console: '礼部 > 启动综述撰写', type: 'warning' },
+        ];
+        
+        let workflowIndex = 0;
+        function runWorkflow() {
+            if (workflowIndex < workflow.length) {
+                const step = workflow[workflowIndex];
+                setTimeout(() => {
+                    addLog(step.agent, step.log);
+                    addConsole(step.console, step.type);
+                    
+                    // 更新 Agent 状态
+                    if (step.agent === 'libu') {
+                        document.querySelector('.agent-libu .agent-status').textContent = '撰写中';
+                        document.querySelector('.agent-libu .agent-status').className = 'agent-status working';
+                    }
+                    if (step.agent === 'menxia') {
+                        document.querySelector('.agent-menxia .agent-status').textContent = '审核中';
+                        document.querySelector('.agent-menxia .agent-status').className = 'agent-status working';
+                        progress.menxia = 100;
+                        document.getElementById('menxia-bar').style.width = '100%';
+                        document.getElementById('menxia-progress').textContent = '100%';
+                    }
+                    
+                    workflowIndex++;
+                    runWorkflow();
+                }, step.delay);
+            }
+        }
+        
+        // 启动模拟
+        setInterval(updateProgress, 2000);
+        runWorkflow();
+        
+        // 定期添加随机日志
+        setInterval(() => {
+            const randomLogs = [
+                { agent: 'zhongshu', msg: '检索完成: 12 篇相关论文' },
+                { agent: 'hubu', msg: '数据清洗中...' },
+                { agent: 'shangshu', msg: '协调各 Agent 进度' },
+            ];
+            const log = randomLogs[Math.floor(Math.random() * randomLogs.length)];
+            addLog(log.agent, log.msg);
+        }, 8000);
+    </script>
+</body>
+</html>
